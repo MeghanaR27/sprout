@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meghana OS</title>
+<meta name="theme-color" content="#2F4A3A">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#E6EBDA;--card:#FFFDF7;--soft:#EFEDE3;--sage:#CFDDB5;--green:#2F4A3A;--ink:#2B3324;--muted:#55624C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+.app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+main{flex:1;padding:28px 20px 110px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font:400 34px Fraunces,Georgia,serif}h2{margin:0;font:400 20px Fraunces,Georgia,serif}
+.card{background:var(--card);border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.sage{background:var(--sage)}.soft{background:var(--soft)}
+.muted{color:var(--muted);font-size:14px}.row{display:flex;gap:8px;align-items:center}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:999px;min-height:44px;padding:0 16px;background:var(--soft)}
+.pri{background:var(--green);color:#FAF7EF;font-weight:600}
+input,select,textarea{border:0;border-radius:14px;background:var(--soft);padding:12px 14px;width:100%}
+textarea{resize:vertical;min-height:110px}
+:focus-visible{outline:3px solid #7FA35E;outline-offset:2px}
+.task{display:flex;gap:12px;align-items:center;min-height:48px;padding:0 14px;background:#F6F4EC;border-radius:14px;text-align:left;width:100%}
+.task.done{background:var(--sage);text-decoration:line-through}
+.note{background:#F6F4EC;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.tag{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--sage);color:#3D5A2E}
+.mic{width:88px;height:88px;border-radius:50%;padding:0;font-weight:600;align-self:center;background:var(--green);color:#FAF7EF}
+.mic.on{background:#B4553F;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(180,85,63,.2)}}
+.pet{width:300px;height:300px;border-radius:50%;background:var(--card);align-self:center;padding:0;transition:transform .18s}
+.pet.squish{transform:scale(1.06,.94)}
+.bar{height:8px;background:var(--soft);border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;background:#7FA35E}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:var(--card);border-radius:24px 24px 0 0;padding:6px 8px calc(14px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:transparent;font-size:13px;color:#6B7563;padding:0}nav button.on{color:var(--green);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="app"><main id="v"></main>
+<nav id="nav"></nav></div>
+<input type="file" id="imp" accept=".json,application/json" hidden>
+<script>
+const K='meghanaOS',uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const P=(n,t)=>({id:uid(),name:n,archived:false,tasks:t.map(x=>({id:uid(),t:x,d:false}))});
+const fresh=()=>({notes:[],tasks:[],journal:[],pets:0,intention:'',projects:[
+P('CS-STFPN Research Paper',['Journal formatting','Mathematical verification','References','Figures and tables','Proofreading','Submission preparation']),
+P('Tanglish Experimental Research Paper',['Dataset preparation','Methodology','Experiments','Results and analysis','Manuscript writing']),
+P('TOEFL Preparation',['Reading','Listening','Speaking','Writing','Mock tests'])]});
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}if(!S||!Array.isArray(S.notes))S=fresh();
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){alert('Couldn’t save: '+e.message)}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when=t=>new Date(t).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const today=()=>new Date().toISOString().slice(0,10);
+const CATS=['Research','College','Personal','Ideas','Goals','Random thoughts'];
+const MSG=['Good to see you, Meghana.','Hehe, that tickles!','I feel so cozy now.','You’re doing better than you think.','Mmm, one more?'];
+let tab='home',mood=0,squish=false,draft='',cat='Research',editId=null,q='',jq='',rec=null,listening=false;
+const doneCount=()=>S.tasks.filter(t=>t.d).length+S.projects.reduce((a,p)=>a+p.tasks.filter(t=>t.d).length,0);
+const points=()=>doneCount()+S.journal.length;
+const stage=()=>{const p=points();return p>=15?3:p>=8?2:p>=3?1:0};
+const STAGES=['a tiny seedling','a growing sprout','a leafy little plant','in full bloom'];
+function sprout(sz,closed){const s=stage();return `<svg width="${sz}" height="${sz}" viewBox="0 0 100 100" aria-hidden="true">
+${s>=1?'<path d="M50 30C46 22 38 20 28 24 34 32 42 33 50 30Z" fill="#A6C585"/>':''}
+<path d="M50 30C50 18 56 10 66 8 66 20 60 28 50 30Z" fill="#7FA35E"/><path d="M50 30C50 20 42 12 32 12 32 22 40 29 50 30Z" fill="#93B872"/>
+${s>=2?'<path d="M50 30C56 24 64 24 74 28 68 34 58 34 50 30Z" fill="#7FA35E"/>':''}
+${s>=3?'<circle cx="66" cy="8" r="6" fill="#F4C9C0"/><circle cx="66" cy="8" r="2.5" fill="#E9B44C"/>':''}
+<path d="M50 28C30 28 16 48 16 66 16 84 32 94 50 94 68 94 84 84 84 66 84 48 70 28 50 28Z" fill="#B5CF93" stroke="#7FA35E" stroke-width="2"/>
+${closed?'<path d="M33 63Q38 57 43 63M57 63Q62 57 67 63" stroke="#2B3324" stroke-width="2.5" fill="none" stroke-linecap="round"/>':'<circle cx="38" cy="62" r="4" fill="#2B3324"/><circle cx="62" cy="62" r="4" fill="#2B3324"/>'}
+<ellipse cx="30" cy="72" rx="6" ry="4" fill="#F0A99A" opacity="${S.pets?1:.5}"/><ellipse cx="70" cy="72" rx="6" ry="4" fill="#F0A99A" opacity="${S.pets?1:.5}"/>
+<path d="M44 72Q50 79 56 72" stroke="#2B3324" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`}
+function greet(){const h=new Date().getHours();return h<12?'Good morning':h<17?'Good afternoon':'Good evening'}
+const V={
+home(){const d=S.tasks.filter(t=>t.d).length;return `<p class="muted" style="margin:0">${new Date().toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'})}</p>
+<h1>${greet()}, Meghana</h1>
+<button class="card sage row" data-a="go" data-id="sprout" style="flex-direction:row;text-align:left;border-radius:24px">${sprout(56)}<span style="font:17px Fraunces,serif">${MSG[mood]}</span></button>
+<div class="card"><label for="int" class="muted">Today’s intention</label><input id="int" data-in="int" value="${esc(S.intention)}" placeholder="One small thing that matters"></div>
+<div class="card"><div class="row" style="justify-content:space-between"><h2>Today’s tasks</h2><span class="muted">${d} of ${S.tasks.length}</span></div>
+${S.tasks.length?S.tasks.map(t=>`<div class="row"><button class="task ${t.d?'done':''}" data-a="tt" data-id="${t.id}">${t.d?'✓':'○'} ${esc(t.t)}</button><button aria-label="Delete task" data-a="td" data-id="${t.id}">✕</button></div>`).join(''):'<p class="muted" style="margin:0">No tasks yet. Add one below.</p>'}
+<form class="row" data-f="addTask"><label for="nt" hidden>New task</label><input id="nt" name="t" placeholder="Add a task" required><button class="pri">Add</button></form></div>
+<div class="card"><h2>Backup</h2><p class="muted" style="margin:0">Your data lives only in this browser. Export a copy now and then.</p>
+<div class="row" style="flex-wrap:wrap"><button data-a="expJson">Export backup (JSON)</button><button data-a="expTxt">Export notes &amp; journal (text)</button><button data-a="imp">Restore from backup</button></div></div>`},
+capture(){const sup=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+const list=S.notes.filter(n=>!q||(n.text+n.cat).toLowerCase().includes(q.toLowerCase()));
+return `<h1>Capture</h1><div class="card soft"><span style="font:17px Fraunces,serif">${editId?'Editing a saved note.':'Hi, I’m Sprout. What’s on your mind?'}</span></div>
+${sup?`<button class="mic ${listening?'on':''}" data-a="mic" aria-label="${listening?'Stop listening':'Start speaking'}">${listening?'Stop':'Speak'}</button><p class="muted" id="ms" style="margin:0;text-align:center">${listening?'Listening… speak naturally':'Tap Speak, or just type below'}</p>`:'<p class="muted" style="margin:0">Voice typing isn’t supported in this browser. Try Chrome or Edge, or type your note below.</p>'}
+<label for="tx" class="muted">Your words appear here — edit freely</label><textarea id="tx" data-in="draft">${esc(draft)}</textarea>
+<label for="ct" class="muted">Category</label><select id="ct" data-in="cat">${CATS.map(c=>`<option ${c===cat?'selected':''}>${c}</option>`).join('')}</select>
+<div class="row"><button class="pri" data-a="saveNote" style="flex:1">${editId?'Save changes':'Save note'}</button>${editId||draft?'<button data-a="clearNote">Cancel</button>':''}</div>
+<div class="card"><h2>My notes</h2><label for="sq" hidden>Search notes</label><input id="sq" type="search" data-in="q" value="${esc(q)}" placeholder="Search notes">
+<div id="nl" style="display:flex;flex-direction:column;gap:10px">${list.length?list.map(n=>`<div class="note"><div class="row"><span class="tag">${esc(n.cat)}</span><span class="muted">${when(n.at)}${n.ed?' (edited)':''}</span></div><div style="white-space:pre-wrap">${esc(n.text)}</div><div class="row"><button data-a="editNote" data-id="${n.id}">Edit</button><button data-a="delNote" data-id="${n.id}">Delete</button></div></div>`).join(''):`<p class="muted" style="margin:0">${S.notes.length?'No notes match your search.':'No notes yet. Your first one will appear here.'}</p>`}</div></div>`},
+projects(){const ps=S.projects;return `<h1>Projects</h1>${ps.map(p=>{const n=p.tasks.length,d=p.tasks.filter(t=>t.d).length;return `<div class="card" style="${p.archived?'opacity:.6':''}">
+<div class="row" style="justify-content:space-between"><h2>${esc(p.name)}</h2><span class="muted">${d}/${n}</span></div><div class="bar"><i style="width:${n?d/n*100:0}%"></i></div>
+${p.archived?'':p.tasks.map(t=>`<div class="row"><button class="task ${t.d?'done':''}" data-a="pt" data-id="${p.id}|${t.id}">${t.d?'✓':'○'} ${esc(t.t)}</button><button aria-label="Rename task" data-a="pr" data-id="${p.id}|${t.id}">✎</button><button aria-label="Delete task" data-a="px" data-id="${p.id}|${t.id}">✕</button></div>`).join('')}
+${p.archived?'':`<form class="row" data-f="addPT" data-id="${p.id}"><input name="t" placeholder="Add a task" aria-label="New task for ${esc(p.name)}" required><button class="pri">Add</button></form>`}
+<div class="row"><button data-a="renP" data-id="${p.id}">Rename</button><button data-a="arcP" data-id="${p.id}">${p.archived?'Restore':'Archive'}</button></div></div>`}).join('')}
+<form class="card row" data-f="addP"><input name="t" placeholder="New project name" aria-label="New project name" required><button class="pri">Add</button></form>`},
+journal(){const e=S.journal.find(j=>j.date===today())||{};const list=S.journal.filter(j=>!jq||JSON.stringify(j).toLowerCase().includes(jq.toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date));
+return `<h1>Journal</h1><form class="card" data-f="saveJ"><p class="muted" style="margin:0">${new Date().toLocaleDateString([], {weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>
+<label for="je" class="muted">Today’s entry</label><textarea id="je" name="text">${esc(e.text)}</textarea>
+<label for="jw" class="muted">What went well?</label><textarea id="jw" name="well" style="min-height:60px">${esc(e.well)}</textarea>
+<label for="jl" class="muted">What did I learn?</label><textarea id="jl" name="learn" style="min-height:60px">${esc(e.learn)}</textarea>
+<label for="ji" class="muted">What do I want to improve tomorrow?</label><textarea id="ji" name="improve" style="min-height:60px">${esc(e.improve)}</textarea>
+<button class="pri">${e.date?'Update today’s entry':'Save entry'}</button></form>
+<div class="card"><h2>Past entries</h2><input type="search" data-in="jq" value="${esc(jq)}" placeholder="Search entries" aria-label="Search entries">
+${list.length?list.map(j=>`<div class="note"><strong>${new Date(j.date+'T12:00').toLocaleDateString([], {day:'numeric',month:'long',year:'numeric'})}</strong>${['text','well','learn','improve'].filter(k=>j[k]).map(k=>`<div style="white-space:pre-wrap">${k==='text'?'':`<span class="muted">${{well:'Went well',learn:'Learned',improve:'Improve'}[k]}: </span>`}${esc(j[k])}</div>`).join('')}<div class="row"><button data-a="delJ" data-id="${j.date}">Delete</button></div></div>`).join(''):'<p class="muted" style="margin:0">No entries yet.</p>'}</div>`},
+sprout(){const p=points(),nx=[3,8,15][stage()];return `<h1 style="text-align:center">Sprout</h1>
+<button class="pet ${squish?'squish':''}" data-a="pet" aria-label="Pet Sprout">${sprout(230,squish)}</button>
+<div class="card" style="align-items:center;text-align:center"><span style="font:19px Fraunces,serif">${MSG[mood]}</span><span class="muted">Tap to pet · petted ${S.pets} times</span></div>
+<div class="card"><h2>Sprout is ${STAGES[stage()]}</h2><p class="muted" style="margin:0">Grows from tasks you complete and journal entries you write: ${p} so far${nx?` · next stage at ${nx}`:''}.</p></div>`}};
+const TABS=[['home','Home'],['capture','Capture'],['projects','Projects'],['journal','Journal'],['sprout','Sprout']];
+function R(){document.getElementById('v').innerHTML=V[tab]();document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?'on':''}" data-a="go" data-id="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('')}
+const proj=id=>S.projects.find(p=>p.id===id),ptask=s=>{const[a,b]=s.split('|'),p=proj(a);return[p,p.tasks.find(t=>t.id===b)]};
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function stopMic(){listening=false;if(rec){try{rec.stop()}catch(e){}}}
+function say(t){const m=document.getElementById('ms');if(m)m.textContent=t}
+const ERR={'not-allowed':'Microphone blocked. Allow the microphone for this site in your browser settings, then tap Speak again.','service-not-allowed':'Voice typing is turned off. On iPhone, turn on Settings › General › Keyboard › Enable Dictation, and Siri. Then try again.','audio-capture':'No microphone found. Check that one is connected and not used by another app.','network':'Voice typing needs an internet connection. Check your connection and try again.','no-speech':'Didn’t hear anything. Tap Speak and talk a little louder.','aborted':'Listening stopped.'};
+function startMic(){
+if(window.top!==window){say('Voice can’t work inside this preview. Open the app in its own browser tab (Chrome works best).');return}
+if(!isSecureContext){say('Voice needs a secure address (https). Open the hosted link, not a copied file.');return}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;rec=new SR();rec.lang=navigator.language||'en-IN';
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);rec.continuous=!ios;rec.interimResults=true;
+let base=draft?draft.trimEnd()+' ':'',heard=false;
+rec.onstart=()=>say('Listening… speak naturally');
+rec.onresult=e=>{heard=true;let fin='',int='';for(let i=0;i<e.results.length;i++){(e.results[i].isFinal?(fin+=e.results[i][0].transcript+' '):(int+=e.results[i][0].transcript))}draft=(base+fin).replace(/ +/g,' ');const t=document.getElementById('tx');if(t)t.value=draft+int};
+rec.onerror=e=>{listening=false;R();say(ERR[e.error]||('Voice stopped ('+e.error+'). You can keep typing.'))};
+rec.onend=()=>{if(listening){base=draft?draft.trimEnd()+' ':'';try{rec.start();return}catch(x){}}listening=false;R();if(heard)say('Done. Edit the text, then save.')};
+listening=true;R();say('Starting microphone…');try{rec.start()}catch(e){listening=false;R();say('Couldn’t start the microphone: '+e.message)}}
+const A={
+go:k=>{if(listening)stopMic();tab=k;R();scrollTo(0,0)},
+tt:id=>{const t=S.tasks.find(t=>t.id===id);t.d=!t.d;save();R()},
+td:id=>{S.tasks=S.tasks.filter(t=>t.id!==id);save();R()},
+mic:()=>listening?stopMic():startMic(),
+saveNote:()=>{const t=draft.trim();if(!t){alert('Write or say something first.');return}if(listening)stopMic();
+if(editId){const n=S.notes.find(n=>n.id===editId);n.text=t;n.cat=cat;n.ed=Date.now()}else S.notes.unshift({id:uid(),text:t,cat,at:Date.now()});draft='';editId=null;save();R()},
+clearNote:()=>{draft='';editId=null;R()},
+editNote:id=>{const n=S.notes.find(n=>n.id===id);draft=n.text;cat=n.cat;editId=id;R();scrollTo(0,0)},
+delNote:id=>{if(confirm('Delete this note?')){S.notes=S.notes.filter(n=>n.id!==id);if(editId===id){editId=null;draft=''}save();R()}},
+pt:s=>{const[,t]=ptask(s);t.d=!t.d;save();R()},
+pr:s=>{const[,t]=ptask(s),v=prompt('Rename task',t.t);if(v&&v.trim()){t.t=v.trim();save();R()}},
+px:s=>{const[p,t]=ptask(s);if(confirm('Delete “'+t.t+'”?')){p.tasks=p.tasks.filter(x=>x!==t);save();R()}},
+renP:id=>{const p=proj(id),v=prompt('Rename project',p.name);if(v&&v.trim()){p.name=v.trim();save();R()}},
+arcP:id=>{const p=proj(id);p.archived=!p.archived;save();R()},
+delJ:d=>{if(confirm('Delete this entry?')){S.journal=S.journal.filter(j=>j.date!==d);save();R()}},
+pet:()=>{S.pets++;mood=1+(S.pets%4);squish=true;save();R();clearTimeout(A.t);A.t=setTimeout(()=>{squish=false;if(tab==='sprout')R()},260)},
+expJson:()=>dl('meghana-os-backup-'+today()+'.json',JSON.stringify(S,null,2),'application/json'),
+expTxt:()=>dl('meghana-os-notes-journal-'+today()+'.txt','NOTES\n\n'+S.notes.map(n=>`[${new Date(n.at).toLocaleString()}] (${n.cat})\n${n.text}\n`).join('\n')+'\nJOURNAL\n\n'+S.journal.map(j=>`${j.date}\n${j.text||''}\nWent well: ${j.well||''}\nLearned: ${j.learn||''}\nImprove: ${j.improve||''}\n`).join('\n'),'text/plain'),
+imp:()=>document.getElementById('imp').click()};
+const F={
+addTask:f=>{S.tasks.push({id:uid(),t:f.t.value.trim(),d:false})},
+addPT:f=>{proj(f.dataset.id).tasks.push({id:uid(),t:f.t.value.trim(),d:false})},
+addP:f=>{S.projects.push(P(f.t.value.trim(),[]))},
+saveJ:f=>{const e={date:today(),text:f.text.value.trim(),well:f.well.value.trim(),learn:f.learn.value.trim(),improve:f.improve.value.trim()};
+if(!e.text&&!e.well&&!e.learn&&!e.improve){alert('Write something first.');return false}S.journal=S.journal.filter(j=>j.date!==e.date);S.journal.push(e)}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){e.preventDefault();A[b.dataset.a](b.dataset.id)}});
+window.addEventListener('error',e=>say&&say('Something went wrong: '+e.message));
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(F[f.dataset.f](f)!==false){save();R()}});
+document.addEventListener('input',e=>{const k=e.target.dataset.in;if(!k)return;const v=e.target.value;
+if(k==='int'){S.intention=v;save()}else if(k==='draft')draft=v;else if(k==='cat')cat=v;
+else{if(k==='q')q=v;else jq=v;const pos=e.target.selectionStart;R();const el=document.querySelector(`[data-in="${k}"]`);el.focus();el.setSelectionRange(pos,pos)}});
+document.getElementById('imp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);
+if(!Array.isArray(d.notes)||!Array.isArray(d.projects))throw 0;if(confirm('Replace everything in this app with this backup?')){S=d;save();R();alert('Backup restored.')}}catch(x){alert('That file isn’t a Meghana OS backup.')}e.target.value=''};r.readAsText(f)});
+R();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+</script></body></html>
